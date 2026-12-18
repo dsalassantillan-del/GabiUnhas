@@ -229,6 +229,23 @@
         }
 
         /* --- DASHBOARD --- */
+        #periodoBotao, #periodoPainel button {
+            background: var(--card-bg);
+            color: var(--primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 8px 10px;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        #periodoBotao { border-radius: 20px; font-size: .88rem; }
+        #periodoBotao::after { content: " ▾"; }
+        #periodoPainel { padding: 12px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 16px; }
+        .periodo-ano { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        #periodoMeses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        #periodoMeses [aria-pressed="true"] { background: var(--primary); color: white; }
+
         .resumo-financeiro {
             border-bottom: 1px solid var(--border);
             padding-bottom: 18px;
@@ -970,41 +987,15 @@
                     📋 Próximas Clientes
                 </h3>
 
-                <!-- 📅 Selector con Estilo Custom Mapeado a la App -->
-                <div style="position: relative; display: inline-block;">
-                    <select id="filtroMesResumo" onchange="obtenerGananciasYClientes()" style="appearance: none;
-                       -webkit-appearance: none;
-                       -moz-appearance: none;
-                       background-color: #fff;
-                       color: #5d4037;
-                       font-weight: 700;
-                       font-size: 0.88rem;
-                       padding: 8px 32px 8px 14px;
-                       border: 2px solid #e2cfc4;
-                       border-radius: 20px;
-                       cursor: pointer;
-                       outline: none;
-                       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-                       transition: all 0.2s ease;">
-                        <option value="0">Janeiro</option>
-                        <option value="1">Fevereiro</option>
-                        <option value="2">Março</option>
-                        <option value="3">Abril</option>
-                        <option value="4">Maio</option>
-                        <option value="5">Junho</option>
-                        <option value="6">Julho</option>
-                        <option value="7">Agosto</option>
-                        <option value="8">Setembro</option>
-                        <option value="9">Outubro</option>
-                        <option value="10">Novembro</option>
-                        <option value="11">Dezembro</option>
-                    </select>
-                    <!-- 🔽 Flechita estilizada en tono café -->
-                    <span
-                        style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #8c5e58; font-size: 0.75rem;">
-                        ▼
-                    </span>
+                <button type="button" id="periodoBotao" aria-expanded="false" aria-controls="periodoPainel"></button>
+            </div>
+            <div id="periodoPainel" hidden>
+                <div class="periodo-ano">
+                    <button type="button" id="anoAnterior" aria-label="Ano anterior">‹</button>
+                    <strong id="anoExibido" aria-live="polite"></strong>
+                    <button type="button" id="anoSeguinte" aria-label="Ano seguinte">›</button>
                 </div>
+                <div id="periodoMeses"></div>
             </div>
 
             <ul class="client-list" id="lista-clientes"></ul>
@@ -1832,7 +1823,7 @@
                 if (view) view.classList.add('active');
 
                 const inputFecha = document.getElementById('salidaFecha');
-                if (inputFecha) inputFecha.value = new Date().toISOString().split('T')[0];
+                if (inputFecha) inputFecha.value = hojeSaoPaulo();
                 obtenerMétricasYListaSalidas();
             }
         }
@@ -2232,9 +2223,7 @@
             }
 
             dateInput.value =
-                new Date()
-                    .toISOString()
-                    .split('T')[0];
+                hojeSaoPaulo();
 
             statusLabel.innerText = '';
 
@@ -2371,15 +2360,69 @@
             }).formatToParts(instante).map(parte => [parte.type, parte.value]));
         }
 
-        function periodoResumoSelecionado() {
-            const agora = partesSaoPaulo(new Date());
-            const mes = Number(document.getElementById('filtroMesResumo').value) + 1;
-            if (!Number.isInteger(mes) || mes < 1 || mes > 12) throw new Error('Mês inválido.');
-            const prefixo = `${agora.year}-${String(mes).padStart(2, '0')}`;
-            return {
-                inicio: `${prefixo}-01`,
-                fim: `${prefixo}-${new Date(Date.UTC(Number(agora.year), mes, 0)).getUTCDate()}`
+        const mesesResumo = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+            'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        const dataInicialResumo = partesSaoPaulo(new Date());
+        let anoResumo = Number(dataInicialResumo.year);
+        let mesResumo = Number(dataInicialResumo.month);
+        let anoEmEscolha = anoResumo;
+        const periodoBotao = document.getElementById('periodoBotao');
+        const periodoPainel = document.getElementById('periodoPainel');
+
+        function hojeSaoPaulo() {
+            const { year, month, day } = partesSaoPaulo(new Date());
+            return `${year}-${month}-${day}`;
+        }
+
+        function mostrarPeriodo() {
+            periodoBotao.textContent = `${mesesResumo[mesResumo - 1]} ${anoResumo}`;
+            document.getElementById('anoExibido').textContent = anoEmEscolha;
+            document.getElementById('anoAnterior').disabled = anoEmEscolha <= 1000;
+            document.getElementById('anoSeguinte').disabled = anoEmEscolha >= 9999;
+            for (const botao of document.getElementById('periodoMeses').children) {
+                botao.setAttribute('aria-pressed', anoEmEscolha === anoResumo && Number(botao.value) === mesResumo);
+            }
+        }
+
+        function fecharPeriodo() {
+            periodoPainel.hidden = true;
+            periodoBotao.setAttribute('aria-expanded', 'false');
+        }
+
+        mesesResumo.forEach((nome, indice) => {
+            const botao = document.createElement('button');
+            botao.type = 'button';
+            botao.value = indice + 1;
+            botao.textContent = nome.slice(0, 3);
+            botao.setAttribute('aria-label', nome);
+            botao.onclick = () => {
+                mesResumo = indice + 1;
+                anoResumo = anoEmEscolha;
+                mostrarPeriodo();
+                fecharPeriodo();
+                periodoBotao.focus();
+                obtenerGananciasYClientes();
             };
+            document.getElementById('periodoMeses').append(botao);
+        });
+        periodoBotao.onclick = () => {
+            if (!periodoPainel.hidden) return fecharPeriodo();
+            anoEmEscolha = anoResumo;
+            mostrarPeriodo();
+            periodoPainel.hidden = false;
+            periodoBotao.setAttribute('aria-expanded', 'true');
+        };
+        document.getElementById('anoAnterior').onclick = () => { anoEmEscolha--; mostrarPeriodo(); };
+        document.getElementById('anoSeguinte').onclick = () => { anoEmEscolha++; mostrarPeriodo(); };
+        periodoPainel.onkeydown = event => {
+            if (event.key === 'Escape') { fecharPeriodo(); periodoBotao.focus(); }
+        };
+        mostrarPeriodo();
+
+        function periodoResumoSelecionado() {
+            const prefixo = `${anoResumo}-${String(mesResumo).padStart(2, '0')}`;
+            const ultimoDia = new Date(Date.UTC(anoResumo, mesResumo, 0)).getUTCDate();
+            return { inicio: `${prefixo}-01`, fim: `${prefixo}-${ultimoDia}` };
         }
 
         function horarioResumo(data, hora) {
@@ -2444,6 +2487,7 @@
         }
 
         function limparResumoFinanceiro() {
+            fecharPeriodo();
             resumoSolicitacao++;
             clearTimeout(resumoTemporizador);
             resumoTemporizador = null;
@@ -2536,7 +2580,7 @@
                         cita.appointment_date.split('-');
 
                     const fechaMostrar =
-                        `${partesFecha[2]}/${partesFecha[1]}`;
+                        `${partesFecha[2]}/${partesFecha[1]}/${partesFecha[0]}`;
 
                     const horaInicio =
                         String(cita.start_time).slice(0, 5);
@@ -3080,15 +3124,7 @@
 
         // --- 🚀 CARGA INICIAL ---
         window.addEventListener('DOMContentLoaded', async () => {
-            const hoy = new Date().toISOString().split('T')[0];
-
-            const selectorMes =
-                document.getElementById('filtroMesResumo');
-
-            if (selectorMes) {
-                selectorMes.value =
-                    String(Number(partesSaoPaulo(new Date()).month) - 1);
-            }
+            const hoy = hojeSaoPaulo();
 
             if (
                 serviceSelect &&
